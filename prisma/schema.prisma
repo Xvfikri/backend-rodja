@@ -1,0 +1,150 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ADMIN & AUTHENTICATION
+// ============================================
+
+model AdminUser {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique @db.VarChar(255)
+  username  String   @unique @db.VarChar(100)
+  password  String   @db.VarChar(255) // Hashed password (bcrypt)
+  fullName  String   @db.VarChar(255)
+  role      String   @default("admin") @db.VarChar(50) // admin, super_admin, editor
+  isActive  Boolean  @default(true)
+  lastLogin DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  news      News[]
+  programs  Program[]
+  rateCards RateCard[]
+
+  @@index([email])
+  @@index([username])
+  @@index([role])
+  @@index([isActive])
+  @@map("admin_users")
+}
+
+// ============================================
+// CONTENT MANAGEMENT
+// ============================================
+
+model News {
+  id          Int       @id @default(autoincrement())
+  title       String    @db.VarChar(255)
+  slug        String    @unique @db.VarChar(255)
+  content     String    @db.Text
+  excerpt     String?   @db.VarChar(500)
+  imageUrl    String?   @db.VarChar(500)
+  category    String    @default("general") @db.VarChar(50)
+  status      String    @default("published") @db.VarChar(20) // draft, published, archived
+  publishedAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Foreign Keys
+  authorId    Int?
+  
+  // Relations
+  author      AdminUser? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([slug])
+  @@index([category])
+  @@index([status])
+  @@index([publishedAt])
+  @@index([authorId])
+  @@map("news")
+}
+
+model Program {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  host        String   @db.VarChar(255)
+  imageUrl    String?  @db.VarChar(500)
+  dayOfWeek   String   @db.VarChar(20) // monday, tuesday, wednesday, thursday, friday, saturday, sunday
+  startTime   String   @db.VarChar(8)  // HH:MM:SS format (24-hour)
+  endTime     String   @db.VarChar(8)  // HH:MM:SS format (24-hour)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Foreign Keys
+  createdById Int?
+  
+  // Relations
+  createdBy   AdminUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([dayOfWeek])
+  @@index([isActive])
+  @@index([createdById])
+  @@map("programs")
+}
+
+model RateCard {
+  id          Int      @id @default(autoincrement())
+  packageName String   @db.VarChar(255)
+  description String?  @db.Text
+  duration    Int      // Duration in seconds (0 for non-time-based packages)
+  timeSlot    String   @db.VarChar(50) // prime, regular, off-peak
+  price       Decimal  @db.Decimal(15, 2)
+  currency    String   @default("IDR") @db.VarChar(3)
+  features    String[] // Array of feature strings
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Foreign Keys
+  createdById Int?
+  
+  // Relations
+  createdBy   AdminUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([timeSlot])
+  @@index([isActive])
+  @@index([createdById])
+  @@map("rate_cards")
+}
+
+// ============================================
+// STREAMING & METADATA
+// ============================================
+
+model MetadataHistory {
+  id        Int      @id @default(autoincrement())
+  artist    String   @db.VarChar(255)
+  title     String   @db.VarChar(255)
+  album     String?  @db.VarChar(255)
+  duration  Int?     // Duration in seconds
+  playedAt  DateTime @default(now())
+  listeners Int      @default(0)
+
+  @@index([playedAt])
+  @@index([artist])
+  @@index([title])
+  @@map("metadata_history")
+}
+
+// ============================================
+// ENUMS (for reference - not enforced at DB level)
+// ============================================
+
+// AdminUser.role: "admin", "super_admin", "editor"
+// News.status: "draft", "published", "archived"
+// News.category: "general", "announcement", "programs", "events", "staff"
+// Program.dayOfWeek: "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+// RateCard.timeSlot: "prime", "regular", "off-peak"
+
